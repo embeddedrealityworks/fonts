@@ -19,28 +19,52 @@ namespace erworks::fonts {
 /// @addtogroup fonts
 /// @{
 
-/// A font: ASCII 0x20 to 0x7E, then with latin1 0xA0 to 0xFF.
+/// Takes the first character off s, which is UTF-8 and not empty. U+FFFD for
+/// anything after U+00FF, which no font here has, and for broken UTF-8.
+constexpr auto next_char(std::string_view &s) -> char32_t;
+
+/// A font: ASCII 0x20 to 0x7E, then with latin1 0xA0 to 0xFF; or, with only,
+/// just those characters.
 struct font {
-  unsigned            width;  ///< A character's cell, its spacing included.
-  unsigned            height; ///< The cell's rows.
-  bool                latin1; ///< Has 0xA0 to 0xFF.
-  std::uint8_t const *bitmap; ///< Glyph by glyph, row by row in whole bytes,
-                              ///< the left pixel in the highest bit.
+  unsigned            width;    ///< A character's cell, its spacing included.
+  unsigned            height;   ///< The cell's rows.
+  bool                latin1;   ///< Has 0xA0 to 0xFF.
+  std::uint8_t const *bitmap{}; ///< Glyph by glyph, row by row in whole bytes,
+                                ///< the left pixel in the highest bit.
+  std::string_view    only{}; ///< UTF-8, starts with a space; empty: see above.
 
   /// The bytes of a row.
   [[nodiscard]] constexpr auto stride() const -> unsigned {
     return (width + 7) / 8;
   }
 
-  /// The glyph of c, for lit(); '?' for a character the font does not have.
-  [[nodiscard]] constexpr auto glyph(char32_t c) const -> std::uint8_t const * {
-    unsigned index = '?' - 0x20;
-    if (c >= 0x20 and c <= 0x7E) {
+  /// The bytes of a glyph.
+  [[nodiscard]] constexpr auto glyph_bytes() const -> std::size_t {
+    return std::size_t{height} * stride();
+  }
+
+  /// Where c's glyph starts in bitmap. For a character the font does not have
+  /// that of '?', or with only of the space.
+  [[nodiscard]] constexpr auto offset(char32_t c) const -> std::size_t {
+    std::size_t index = only.empty() ? '?' - 0x20 : 0;
+    if (not only.empty()) {
+      std::size_t i = 0;
+      for (auto left = only; not left.empty(); ++i) {
+        if (next_char(left) == c) {
+          index = i;
+        }
+      }
+    } else if (c >= 0x20 and c <= 0x7E) {
       index = c - 0x20;
     } else if (latin1 and c >= 0xA0 and c <= 0xFF) {
       index = 95 + c - 0xA0;
     }
-    return bitmap + std::size_t{index} * height * stride();
+    return index * glyph_bytes();
+  }
+
+  /// c's glyph, for lit().
+  [[nodiscard]] constexpr auto glyph(char32_t c) const -> std::uint8_t const * {
+    return bitmap + offset(c);
   }
 
   /// Whether the glyph's pixel is on. x and y must be in the cell.
@@ -50,8 +74,6 @@ struct font {
   }
 };
 
-/// Takes the first character off s, which is UTF-8 and not empty. U+FFFD for
-/// anything after U+00FF, which no font here has, and for broken UTF-8.
 constexpr auto next_char(std::string_view &s) -> char32_t {
   auto const byte = [&s] {
     return static_cast<std::uint8_t>(s.front());

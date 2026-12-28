@@ -1,0 +1,4 @@
+The X11 "misc-fixed" fonts, from https://www.cl.cam.ac.uk/~mgk25/ucs-fonts.html
+(Markus Kuhn). Each BDF file taken from there says:
+
+COPYRIGHT "Public domain font.  Share and enjoy."
