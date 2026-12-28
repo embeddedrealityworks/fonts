@@ -1,0 +1,3 @@
+# Generated tables.
+include/fonts/font_*.hpp
+include/fonts/spleen_*.hpp
