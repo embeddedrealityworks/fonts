@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: LLVM ${{ matrix.llvm }}
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        llvm: [21, 22, 23]
+    env:
+      LLVM: ${{ matrix.llvm }}
+      CC: clang-${{ matrix.llvm }}
+      CXX: clang++-${{ matrix.llvm }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install meson
+        run: sudo pip install --break-system-packages --upgrade meson ninja
+
+      - name: Install native LLVM
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/llvm.sh" https://apt.llvm.org/llvm.sh
+          sudo bash "$RUNNER_TEMP/llvm.sh" "$LLVM"
+          "$CXX" --version | grep "version $LLVM\."
+
+      - name: Configure
+        run: meson setup build
+      - name: Build
+        run: meson compile -C build
+      - name: Test
+        run: meson test -C build --print-errorlogs
